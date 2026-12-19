@@ -1,0 +1,7 @@
+{
+  "name": "skellig-markdown",
+  "main": "./dist/worker/worker.mjs",
+  "compatibility_date": "2026-06-01",
+  "assets": { "directory": "./dist/assets" },
+  "build": { "command": "go tool skellig build" }
+}

@@ -1,0 +1,85 @@
+:root {
+  --bg: #fafafa;
+  --bg-code: #f0f0f3;
+  --line: #d8d8de;
+  --text: #222;
+  --muted: #666;
+  --accent: #6b4fbb;
+  --radius: 4px;
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+body {
+  font-family: system-ui, sans-serif;
+  line-height: 1.75;
+  color: var(--text);
+  background: var(--bg);
+  max-width: 42rem;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+a { color: var(--accent); }
+time, .tag { color: var(--muted); font-size: 0.85rem; margin-right: 0.5rem; }
+hr { border: none; border-top: 1px solid var(--line); margin: 2rem 0; }
+
+table { border-collapse: collapse; }
+th, td { border: 1px solid var(--line); padding: 0.25rem 0.5rem; }
+
+code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  background: var(--bg-code);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.1em 0.35em;
+  color: var(--accent);
+}
+pre {
+  background: #282a36;
+  color: #f8f8f2;
+  padding: 1rem;
+  line-height: 1.4;
+  overflow-x: auto;
+  border-radius: var(--radius);
+  margin: 1.25rem 0;
+}
+pre code { background: none; border: none; padding: 0; color: inherit; }
+
+/* ```go:pages/posts.go */
+.code-title {
+  display: inline-block;
+  background: #1e1f29;
+  color: #fff;
+  font: 500 0.75rem var(--mono);
+  padding: 0.3rem 0.7rem;
+  border: 1px solid #44475a;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+}
+.code-title + pre { margin-top: 0; border-radius: 0 6px 6px 6px; }
+
+blockquote {
+  border-left: 3px solid var(--accent);
+  margin: 1.25rem 0;
+  padding-left: 1rem;
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* > [!kind] title */
+.callout {
+  position: relative;
+  margin: 0 0 1.5rem;
+  padding: 1rem;
+  background: #fff;
+  border-left: 5px solid #ccc;
+  border-radius: var(--radius);
+}
+.callout-title { font-weight: bold; margin-bottom: 0.5rem; }
+.callout p:last-child { margin-bottom: 0; }
+.callout-note { border-left-color: #2196f3; }
+.callout-note .callout-title { color: #0d47a1; }
+.callout-warning { border-left-color: #ff9800; }
+.callout-warning .callout-title { color: #e65100; }
+.callout-success { border-left-color: #4caf50; }
+.callout-success .callout-title { color: #1b5e20; }
+.callout-quote { border-left-color: #e6ec86; }

@@ -6,6 +6,11 @@ Pages are Go functions rendered on the server. Only the islands load
 JavaScript in the browser. The app is an ordinary `http.Handler`, so the same
 code runs under `net/http` on your machine and as a Worker.
 
+> [!WARNING]
+> skellig is experimental. The Go API, the `skellig` CLI, and the layout of
+> `dist/` can change in incompatible ways in any release, with no deprecation
+> period. Pin a version if you build on it.
+
 ## How it fits together
 
 ```
@@ -70,6 +75,86 @@ export function mount(el: HTMLElement, props: { start: number }) {
 with its children inside. In the browser the loader imports the module and
 calls `mount(el, props)` when the hydrate strategy fires.
 
+## Markdown
+
+Package `md` turns Markdown files into pages. The YAML front matter decodes
+into a type you choose, and the body is an `h.Node`. GitHub Flavored Markdown
+is on, and raw HTML is kept, since the files are yours.
+
+```go
+//go:embed posts
+var content embed.FS
+
+type Meta struct {
+	Title string   `yaml:"title"`
+	Tags  []string `yaml:"tags"`
+}
+
+sub, _ := fs.Sub(content, "posts")
+posts, err := md.Load[Meta](sub) // posts/2026-12-12/fuzz.md has Slug "2026-12-12/fuzz"
+
+// in a page
+Article(H1(Text(post.Meta.Title)), post.Body)
+```
+
+`md` also writes markup for a stylesheet to target:
+
+| Markdown | HTML |
+| --- | --- |
+| ` ```go:pages/posts.go ` | `<div class="code-title">pages/posts.go</div>` before the `<pre>` |
+| `> [!note] Title` | `<div class="callout callout-note"><div class="callout-title">Title</div>…</div>` |
+
+A callout without a title takes its kind as the title. Any other quote stays a
+`<blockquote>`.
+
+### Hooks
+
+Code blocks and callouts go through Go functions you can replace. Each gets
+the parsed block and returns an `h.Node`. `md.DefaultCode` and
+`md.DefaultCallout` are what renders without a hook, so a hook can wrap them.
+
+```go
+md.Load[Meta](sub,
+	md.WithCode(func(c md.Code) Node { ... }),       // c.Lang, c.Title, c.Source
+	md.WithCallout(func(c md.Callout) Node { ... }), // c.Kind, c.Title, c.Body
+)
+```
+
+To highlight code, call a highlighter from the code hook. With
+[chroma](https://github.com/alecthomas/chroma) it is:
+
+```go
+var formatter = html.New(html.WithClasses(false))
+
+func highlight(c md.Code) Node {
+	lexer := lexers.Get(c.Lang)
+	if lexer == nil {
+		return md.DefaultCode(c)
+	}
+	it, err := lexer.Tokenise(nil, c.Source)
+	if err != nil {
+		return md.DefaultCode(c)
+	}
+	var b strings.Builder
+	if err := formatter.Format(&b, styles.Get("dracula"), it); err != nil {
+		return md.DefaultCode(c)
+	}
+	return Group{
+		If(c.Title != "", Div(Class("code-title"), Text(c.Title))),
+		Raw(b.String()),
+	}
+}
+```
+
+chroma adds about 1.1 MB gzipped to `app.wasm`, which takes the markdown
+example past the 3 MB of the free plan, and it runs on every request.
+
+`Load` parses only the front matter. Each body becomes HTML when the page that
+shows it renders, so a listing page costs no Markdown conversion. Code blocks
+come out as `<pre><code class="language-go">` with no highlighting.
+
+See [`_examples/markdown`](_examples/markdown) for a blog with drafts, tags, a stylesheet for all of these, and a callout hook in `hooks/`.
+
 A page returns `skellig.ErrNotFound` to answer 404. Any other error answers
 500, and nothing of the half-rendered page is sent.
 
@@ -91,16 +176,19 @@ See [`_examples/counter`](_examples/counter) for a complete app.
 
 Workers limits a Worker to 3 MB gzipped on the free plan and 10 MB on the paid
 plan. The core avoids `html/template`, whose reflection costs about 1.2 MB
-gzipped. The counter example's `app.wasm` is 1.83 MB gzipped with the
-standard Go toolchain.
+gzipped. The counter example's `app.wasm` is 1.86 MB gzipped with the
+standard Go toolchain. Package `md` adds about 0.5 MB, its Markdown parser and
+YAML decoder: the markdown example's is 2.35 MB. An app that does not import
+`md` does not pay it.
 
 ## Develop
 
 ```sh
 nix develop
 just --list
-just dev     # run _examples/counter locally
-just e2e     # build it and check it on workerd with wrangler dev
+just dev            # run _examples/counter locally
+just dev markdown   # run _examples/markdown locally
+just e2e            # build each example and check it on workerd with wrangler dev
 ```
 
 ### Test
@@ -111,3 +199,21 @@ below **85%** fail CI.
 ```sh
 just unit-test-coverage
 ```
+
+## License
+
+skellig is released under the [MIT License](LICENSE).
+
+These dependencies keep their own licenses. Each one's LICENSE is in its module.
+
+| Module | License | Where it ends up |
+| --- | --- | --- |
+| [syumai/workers-go](https://github.com/syumai/workers-go) | MIT | `app.wasm`, and the JS glue in `dist/worker/` |
+| [yuin/goldmark](https://github.com/yuin/goldmark) | MIT | `app.wasm`, when the app imports `md` |
+| [go.yaml.in/yaml/v3](https://github.com/yaml/go-yaml) | MIT and Apache-2.0 | `app.wasm`, when the app imports `md` |
+| [evanw/esbuild](https://github.com/evanw/esbuild) | MIT | the `skellig` CLI only |
+| [golang.org/x/sys](https://pkg.go.dev/golang.org/x/sys) | BSD-3-Clause | the `skellig` CLI only |
+
+go.yaml.in/yaml/v3 has a NOTICE file. Its Apache-2.0 part asks that the NOTICE
+go along when you redistribute it, such as when you give someone an
+`app.wasm` built with `md`.

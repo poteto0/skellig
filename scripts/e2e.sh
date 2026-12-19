@@ -35,13 +35,9 @@ expect() { # <path> <status> [text the body contains]
   rm -f "$body"
 }
 
-expect / 200 '<skellig-island name="Counter" src="/_skellig/islands/Counter.js"'
-expect /posts/hello 200 '<h1>hello</h1>'
-expect /posts/nope 404
-expect /api/hello 200 'hello from Go'
-expect /style.css 200 'font-family'
-expect /_skellig/loader.js 200 'customElements.define'
-expect /_skellig/islands/Counter.js 200 'mount'
+# the checks of the app: expect calls in <app dir>/e2e.expect.sh
+# shellcheck source=/dev/null
+source ./e2e.expect.sh
 
 if [ "$fail" != 0 ]; then
   cat "$log"

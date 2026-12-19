@@ -1,4 +1,4 @@
-example := "_examples/counter"
+examples := "_examples/counter _examples/markdown"
 
 default: help
 
@@ -16,16 +16,16 @@ alias ut-cov := unit-test-coverage
 unit-test-coverage path="./..." *args="":
   @go test {{path}} {{args}} -cover -coverprofile=coverage.out
 
-# the root module and the example, which is a module of its own
+# the root module and the examples, each a module of its own
 [group("ci")]
 lint:
   @golangci-lint run -c .golangci.yaml ./...
-  @cd {{example}} && golangci-lint run -c ../../.golangci.yaml ./...
+  @for e in {{examples}}; do (cd $e && golangci-lint run -c ../../.golangci.yaml ./...) || exit 1; done
 
 [group("ci")]
 fmt path="./...":
   @go fmt {{path}}
-  @cd {{example}} && go fmt ./...
+  @for e in {{examples}}; do (cd $e && go fmt ./...); done
 
 [group("ci")]
 fmt-check:
@@ -34,21 +34,21 @@ fmt-check:
 [group("ci")]
 vuln path="./...":
   @govulncheck {{path}}
-  @cd {{example}} && govulncheck ./...
+  @for e in {{examples}}; do (cd $e && govulncheck ./...) || exit 1; done
 
-# build the example and check it answers on workerd
+# build each example and check it answers on workerd
 [group("ci")]
 e2e:
-  @./scripts/e2e.sh {{example}}
+  @for e in {{examples}}; do ./scripts/e2e.sh $e || exit 1; done
 
 [group("develop")]
-dev:
-  @cd {{example}} && go tool skellig dev
+dev example="counter":
+  @cd _examples/{{example}} && go tool skellig dev
 
 [group("develop")]
-build:
-  @cd {{example}} && go tool skellig build
+build example="counter":
+  @cd _examples/{{example}} && go tool skellig build
 
 [group("develop")]
-wrangler-dev:
-  @cd {{example}} && wrangler dev
+wrangler-dev example="counter":
+  @cd _examples/{{example}} && wrangler dev

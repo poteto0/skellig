@@ -21,7 +21,7 @@
     ]) ../_examples;
   };
 
-  vendorHash = "sha256-95uxaurWTdB6a9CfbnZhLSlcrbM4nnmkpxCfuWmUaAQ=";
+  vendorHash = "sha256-A0Q6IGsMNwSxad7GcKpYjxNRlog0Mkb2fg0DFenNgII=";
 
   subPackages = [ "cmd/skellig" ];
 
