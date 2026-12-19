@@ -1,0 +1,8 @@
+{
+  "name": "skellig-counter",
+  "main": "./dist/worker/worker.mjs",
+  "compatibility_date": "2026-06-01",
+  // public/ and the islands; a request for one of these files never reaches Go
+  "assets": { "directory": "./dist/assets" },
+  "build": { "command": "go tool skellig build" }
+}
