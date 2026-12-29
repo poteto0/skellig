@@ -1,2 +1,9 @@
 body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; }
 button { font-size: 1.25rem; min-width: 4rem; }
+.site-header {
+  .menu-button[aria-expanded="false"] + nav { display: none; }
+  @media (min-width: 40rem) {
+    .menu-button { display: none; }
+    .menu-button[aria-expanded] + nav { display: block; }
+  }
+}
