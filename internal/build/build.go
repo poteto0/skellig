@@ -1,7 +1,7 @@
 // Package build turns a skellig app into the files Workers deploys:
 //
-//	<out>/assets/            public/ and the island bundles, served by Workers static assets
-//	<out>/assets/_skellig/   loader.js and islands/<name>.js
+//	<out>/assets/            public/ and the browser bundles, served by Workers static assets
+//	<out>/assets/_skellig/   loader.js, islands/<name>.js, scripts/<name>.js and chunks/
 //	<out>/worker/            worker.mjs and the JS glue of workers-go, and app.wasm
 package build
 
@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -51,7 +52,7 @@ func All(ctx context.Context, c Config) error {
 	return Worker(ctx, c)
 }
 
-// Assets writes public/, the loader and the islands to AssetsDir.
+// Assets writes public/, the loader, the islands and the scripts to AssetsDir.
 func Assets(c Config) error {
 	opts, err := prepareAssets(c)
 	if err != nil {
@@ -64,9 +65,9 @@ func Assets(c Config) error {
 	return messagesErr(res.Errors)
 }
 
-// WatchAssets builds the assets, then rebuilds the islands whenever their
-// sources change, until ctx is done. A failed rebuild is reported to onErr
-// and the watch goes on.
+// WatchAssets builds the assets, then rebuilds the islands and scripts
+// whenever their sources change, until ctx is done. A failed rebuild is
+// reported to onErr and the watch goes on.
 func WatchAssets(ctx context.Context, c Config, onErr func(error)) error {
 	opts, err := prepareAssets(c)
 	if err != nil {
@@ -100,7 +101,7 @@ func WatchAssets(ctx context.Context, c Config, onErr func(error)) error {
 }
 
 // prepareAssets resets AssetsDir, copies public/ and the loader into it, and
-// returns the esbuild options of the islands.
+// returns the esbuild options of the islands and scripts.
 func prepareAssets(c Config) (api.BuildOptions, error) {
 	dir := c.AssetsDir()
 	if err := os.RemoveAll(dir); err != nil {
@@ -124,7 +125,7 @@ func prepareAssets(c Config) (api.BuildOptions, error) {
 		return api.BuildOptions{}, err
 	}
 
-	entries, err := islandEntries(filepath.Join(c.Dir, "islands"))
+	entries, err := entryPoints(c.Dir)
 	if err != nil {
 		return api.BuildOptions{}, err
 	}
@@ -135,7 +136,7 @@ func prepareAssets(c Config) (api.BuildOptions, error) {
 	return api.BuildOptions{
 		AbsWorkingDir:       root,
 		EntryPointsAdvanced: entries,
-		Outdir:              filepath.Join(dir, filepath.FromSlash(strings.TrimPrefix(skellig.IslandsPrefix, "/"))),
+		Outdir:              filepath.Join(dir, filepath.FromSlash(strings.TrimPrefix(skellig.AssetsPrefix, "/"))),
 		ChunkNames:          "chunks/[name]-[hash]",
 		Bundle:              true,
 		Splitting:           true,
@@ -149,30 +150,41 @@ func prepareAssets(c Config) (api.BuildOptions, error) {
 	}, nil
 }
 
-var islandExts = map[string]bool{".ts": true, ".tsx": true, ".js": true, ".jsx": true}
+var entryDirs = []struct{ src, urlPrefix string }{
+	{"islands", skellig.IslandsPrefix},
+	{"_skellig/scripts", skellig.ScriptsPrefix},
+}
 
-// islandEntries lists islands/<name>.{ts,tsx,js,jsx}, each written as <name>.js.
-func islandEntries(dir string) ([]api.EntryPoint, error) {
-	files, err := os.ReadDir(dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	seen := map[string]string{}
+var sourceExts = map[string]bool{".ts": true, ".tsx": true, ".js": true, ".jsx": true}
+
+// entryPoints lists islands/<name>.{ts,tsx,js,jsx} and
+// _skellig/scripts/<name>.{ts,tsx,js,jsx} of the app, each written as
+// {islands,scripts}/<name>.js. One build takes them all, so they share modules
+// and their state.
+func entryPoints(app string) ([]api.EntryPoint, error) {
 	var entries []api.EntryPoint
-	for _, f := range files {
-		ext := filepath.Ext(f.Name())
-		if f.IsDir() || !islandExts[ext] || strings.HasSuffix(f.Name(), ".d.ts") {
+	seen := map[string]string{}
+	for _, d := range entryDirs {
+		files, err := os.ReadDir(filepath.Join(app, filepath.FromSlash(d.src)))
+		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
-		name := strings.TrimSuffix(f.Name(), ext)
-		if prev, ok := seen[name]; ok {
-			return nil, fmt.Errorf("islands/%s and islands/%s are both the island %s", prev, f.Name(), name)
+		if err != nil {
+			return nil, err
 		}
-		seen[name] = f.Name()
-		entries = append(entries, api.EntryPoint{InputPath: filepath.Join(dir, f.Name()), OutputPath: name})
+		for _, f := range files {
+			ext := filepath.Ext(f.Name())
+			if f.IsDir() || !sourceExts[ext] || strings.HasSuffix(f.Name(), ".d.ts") {
+				continue
+			}
+			out := strings.TrimPrefix(d.urlPrefix, skellig.AssetsPrefix) + strings.TrimSuffix(f.Name(), ext)
+			src := path.Join(d.src, f.Name())
+			if prev, ok := seen[out]; ok {
+				return nil, fmt.Errorf("%s and %s both build %s%s.js", prev, src, skellig.AssetsPrefix, out)
+			}
+			seen[out] = src
+			entries = append(entries, api.EntryPoint{InputPath: filepath.Join(app, filepath.FromSlash(src)), OutputPath: out})
+		}
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].OutputPath < entries[j].OutputPath })
 	return entries, nil
