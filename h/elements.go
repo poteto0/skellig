@@ -42,6 +42,25 @@ func Textarea(children ...Node) Node {
 	return El("textarea", children...)
 }
 
+func Select(children ...Node) Node { return El("select", children...) }
+func Option(children ...Node) Node { return El("option", children...) }
+
+func Strong(children ...Node) Node { return El("strong", children...) }
+func Em(children ...Node) Node     { return El("em", children...) }
+func Small(children ...Node) Node  { return El("small", children...) }
+
+func Pre(children ...Node) Node        { return El("pre", children...) }
+func Blockquote(children ...Node) Node { return El("blockquote", children...) }
+
+func Table(children ...Node) Node { return El("table", children...) }
+func Tr(children ...Node) Node    { return El("tr", children...) }
+func Th(children ...Node) Node    { return El("th", children...) }
+func Td(children ...Node) Node    { return El("td", children...) }
+
+func Figure(children ...Node) Node     { return El("figure", children...) }
+func Figcaption(children ...Node) Node { return El("figcaption", children...) }
+func Iframe(children ...Node) Node     { return El("iframe", children...) }
+
 func Meta(attrs ...Node) Node  { return Void("meta", attrs...) }
 func Link(attrs ...Node) Node  { return Void("link", attrs...) }
 func Img(attrs ...Node) Node   { return Void("img", attrs...) }

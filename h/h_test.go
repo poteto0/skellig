@@ -93,6 +93,9 @@ func TestElements(t *testing.T) {
 		"article": Article, "div": Div, "span": Span, "p": P, "a": A, "h1": H1, "h2": H2,
 		"h3": H3, "ul": Ul, "ol": Ol, "li": Li, "button": Button, "form": Form,
 		"label": Label, "textarea": Textarea,
+		"select": Select, "option": Option, "strong": Strong, "em": Em, "small": Small,
+		"pre": Pre, "blockquote": Blockquote, "table": Table, "tr": Tr, "th": Th, "td": Td,
+		"figure": Figure, "figcaption": Figcaption, "iframe": Iframe,
 	}
 	for tag, el := range containers {
 		if got, want := render(t, el(Text("x"))), "<"+tag+">x</"+tag+">"; got != want {
