@@ -1,6 +1,6 @@
 // Package skellig is an islands architecture framework. Pages are rendered on
-// the server by Go functions, and only the islands load JavaScript in the
-// browser. The same http.Handler runs under net/http and on Cloudflare
+// the server by Go functions, and only islands and scripts load JavaScript
+// in the browser. The same http.Handler runs under net/http and on Cloudflare
 // Workers.
 package skellig
 

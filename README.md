@@ -2,7 +2,7 @@
 
 An islands architecture framework for Go that runs on Cloudflare Workers.
 
-Pages are Go functions rendered on the server. Only the islands load
+Pages are Go functions rendered on the server. Only islands and scripts load
 JavaScript in the browser. The app is an ordinary `http.Handler`, so the same
 code runs under `net/http` on your machine and as a Worker.
 
@@ -18,11 +18,13 @@ myapp/
   main.go          routes on http.ServeMux, then skellig.Run(mux)
   pages/*.go       pages as Go functions that return h.Node
   islands/*.ts     islands; each exports mount(el, props)
+  scripts/*.ts     site-wide browser scripts
   public/          static files
   wrangler.jsonc   main: dist/worker/worker.mjs, assets: dist/assets
 
 skellig build
-  dist/assets/                   public/ + _skellig/loader.js + _skellig/islands/<name>.js
+  dist/assets/                   public/ + _skellig/loader.js
+  dist/assets/_skellig/          islands/<name>.js, scripts/<name>.js, chunks/
   dist/worker/app.wasm           GOOS=js GOARCH=wasm go build
   dist/worker/worker.mjs ...     the JS glue of syumai/workers-go
 
@@ -74,6 +76,33 @@ export function mount(el: HTMLElement, props: { start: number }) {
 `<skellig-island name="Counter" src="/_skellig/islands/Counter.js" props='{"start":3}'>`
 with its children inside. In the browser the loader imports the module and
 calls `mount(el, props)` when the hydrate strategy fires.
+
+## Scripts
+
+Some code belongs to the whole site and not to an island, such as a menu
+toggle. Write it in a TypeScript file in `scripts/`. Then put `skellig.Script`
+in the `Head`:
+
+```go
+Head(skellig.Script("menu")) // scripts/menu.ts
+```
+
+```html
+<script type="module" src="/_skellig/scripts/menu.js"></script>
+```
+
+It is a module script, so it runs after the document is parsed, as with
+`defer`. It can import shared chunks, so always load it as a module. Scripts
+and islands are bundled together. A module that both import is loaded once, and
+they share its state.
+
+Some code must run before the first paint, such as a theme switch. Put that
+code inline in the page or in `public/`.
+
+> [!WARNING]
+> Every top-level `.ts`, `.tsx`, `.js` and `.jsx` file in `scripts/` is bundled
+> for the browser and served publicly. Keep build and deploy tooling in another
+> directory.
 
 ## Styles
 
@@ -214,12 +243,12 @@ Add the CLI to the app's module as a tool, and run it with `go tool`:
 
 ```sh
 go get -tool github.com/poteto0/skellig/cmd/skellig
-go tool skellig dev      # islands rebuilt on save, app on http://localhost:8080
+go tool skellig dev      # islands and scripts rebuilt on save, app on http://localhost:8080
 go tool skellig build    # dist/ for wrangler
 wrangler deploy
 ```
 
-The CLI bundles islands with the esbuild Go API, so it needs no Node.js.
+The CLI bundles islands and scripts with the esbuild Go API, so it needs no Node.js.
 `wrangler` itself is the only JavaScript tool.
 
 See [`_examples/counter`](_examples/counter) for a complete app.

@@ -99,6 +99,24 @@ func TestIslandErrors(t *testing.T) {
 	}
 }
 
+func TestScript(t *testing.T) {
+	got, err := renderString(skellig.Script("menu", h.Attr("data-x", "1")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `<script type="module" src="/_skellig/scripts/menu.js" data-x="1"></script>`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+}
+
+func TestScriptErrors(t *testing.T) {
+	for _, name := range []string{"", "../x", "a/b", "menu.js"} {
+		if _, err := renderString(skellig.Script(name)); err == nil || !strings.Contains(err.Error(), "script name") {
+			t.Errorf("Script(%q): err = %v, want a script name error", name, err)
+		}
+	}
+}
+
 func TestLoader(t *testing.T) {
 	got, _ := renderString(skellig.Loader())
 	if want := `<script type="module" src="/_skellig/loader.js"></script>`; got != want {

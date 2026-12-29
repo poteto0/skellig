@@ -34,6 +34,19 @@ func readFile(t *testing.T, p string) string {
 	return string(b)
 }
 
+func dirNames(t *testing.T, dir string) string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	return strings.Join(names, ",")
+}
+
 func TestAssets(t *testing.T) {
 	app := t.TempDir()
 	writeFiles(t, app, map[string]string{
@@ -68,13 +81,11 @@ func TestAssets(t *testing.T) {
 			t.Errorf("%s.js does not export mount: %s", name, js)
 		}
 	}
-	islands, _ := os.ReadDir(filepath.Join(assets, "_skellig", "islands"))
-	var names []string
-	for _, e := range islands {
-		names = append(names, e.Name())
+	if got := dirNames(t, filepath.Join(assets, "_skellig", "islands")); got != "Counter.js,Hello.js" {
+		t.Errorf("islands/ = %s, want Counter.js,Hello.js", got)
 	}
-	if got := strings.Join(names, ","); got != "Counter.js,Hello.js,chunks" {
-		t.Errorf("islands/ = %s, want Counter.js,Hello.js,chunks (the shared code split out)", got)
+	if got := dirNames(t, filepath.Join(assets, "_skellig", "chunks")); got == "" {
+		t.Error("chunks/ is empty, want the shared code split out")
 	}
 	if _, err := os.Stat(filepath.Join(assets, "stale.js")); !os.IsNotExist(err) {
 		t.Errorf("stale.js survived the build: %v", err)
@@ -91,13 +102,63 @@ func TestAssetsWithoutIslands(t *testing.T) {
 	}
 }
 
+func TestAssetsScripts(t *testing.T) {
+	app := t.TempDir()
+	writeFiles(t, app, map[string]string{
+		"scripts/menu.ts":     `const label: string = "menu-script"; document.title = label`,
+		"scripts/theme.js":    `document.title = "theme-script"`,
+		"scripts/types.d.ts":  `declare const x: number`,
+		"scripts/lib/util.ts": `export const u = 1`,
+		"scripts/README.md":   "not a script",
+	})
+	c := build.Config{Dir: app, Out: "dist"}
+	if err := build.Assets(c); err != nil {
+		t.Fatal(err)
+	}
+	scripts := filepath.Join(c.AssetsDir(), "_skellig", "scripts")
+	if got := dirNames(t, scripts); got != "menu.js,theme.js" {
+		t.Errorf("scripts/ = %s, want menu.js,theme.js", got)
+	}
+	if js := readFile(t, filepath.Join(scripts, "menu.js")); !strings.Contains(js, "menu-script") {
+		t.Errorf("menu.js = %s", js)
+	}
+}
+
+func TestAssetsSharedBetweenIslandAndScript(t *testing.T) {
+	app := t.TempDir()
+	writeFiles(t, app, map[string]string{
+		"lib/store.ts":    `export const store = { value: "shared-state" }`,
+		"islands/menu.ts": `import { store } from "../lib/store"; export function mount(el: HTMLElement) { el.textContent = store.value }`,
+		"scripts/menu.ts": `import { store } from "../lib/store"; store.value = "from-script"`,
+	})
+	c := build.Config{Dir: app, Out: "dist"}
+	if err := build.Assets(c); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(c.AssetsDir(), "_skellig")
+	chunk := dirNames(t, filepath.Join(out, "chunks"))
+	if js := readFile(t, filepath.Join(out, "chunks", chunk)); !strings.Contains(js, "shared-state") {
+		t.Errorf("chunk %s does not hold the shared module: %s", chunk, js)
+	}
+	for _, f := range []string{"islands/menu.js", "scripts/menu.js"} {
+		js := readFile(t, filepath.Join(out, filepath.FromSlash(f)))
+		if !strings.Contains(js, `"../chunks/`+chunk+`"`) {
+			t.Errorf("%s does not import chunk %s: %s", f, chunk, js)
+		}
+		if strings.Contains(js, "shared-state") {
+			t.Errorf("%s has its own copy of the shared module: %s", f, js)
+		}
+	}
+}
+
 func TestAssetsErrors(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		files map[string]string
 		want  string
 	}{
-		{"two files of one island", map[string]string{"islands/A.ts": "", "islands/A.tsx": ""}, "are both the island A"},
+		{"two files of one island", map[string]string{"islands/A.ts": "", "islands/A.tsx": ""}, "islands/A.ts and islands/A.tsx both build /_skellig/islands/A.js"},
+		{"two files of one script", map[string]string{"scripts/a.js": "", "scripts/a.ts": ""}, "scripts/a.js and scripts/a.ts both build /_skellig/scripts/a.js"},
 		{"syntax error", map[string]string{"islands/A.ts": "export function ("}, "A.ts"},
 		{"missing import", map[string]string{"islands/A.ts": `import "./nope"`}, "nope"},
 	} {
@@ -150,6 +211,39 @@ func TestWatchAssets(t *testing.T) {
 
 	writeFiles(t, app, map[string]string{"islands/A.ts": `export function mount(el: HTMLElement) { el.textContent = "two" }`})
 	waitFor("the rebuild after the fix", contains("two"))
+
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWatchAssetsScript(t *testing.T) {
+	app := t.TempDir()
+	writeFiles(t, app, map[string]string{"scripts/a.ts": `document.title = "one"`})
+	c := build.Config{Dir: app, Out: "dist"}
+	out := filepath.Join(c.AssetsDir(), "_skellig", "scripts", "a.js")
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- build.WatchAssets(ctx, c, func(err error) { t.Error(err) }) }()
+
+	waitFor := func(s string) {
+		t.Helper()
+		deadline := time.Now().Add(10 * time.Second)
+		for {
+			if b, _ := os.ReadFile(out); strings.Contains(string(b), s) {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("timed out waiting for %q", s)
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	}
+	waitFor("one")
+	writeFiles(t, app, map[string]string{"scripts/a.ts": `document.title = "two"`})
+	waitFor("two")
 
 	cancel()
 	if err := <-done; err != nil {

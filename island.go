@@ -45,7 +45,7 @@ func Loader() h.Node {
 // Props are the props of an island. Any value encoding/json takes works.
 type Props map[string]any
 
-var islandName = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+var entryName = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 type island struct {
 	name     string
@@ -62,8 +62,8 @@ func Island(name string, props any, children ...h.Node) h.Node {
 }
 
 func (i island) Render(w io.Writer) error {
-	if !islandName.MatchString(i.name) {
-		return fmt.Errorf("skellig: island name %q must match %s", i.name, islandName)
+	if !entryName.MatchString(i.name) {
+		return fmt.Errorf("skellig: island name %q must match %s", i.name, entryName)
 	}
 	props, err := json.Marshal(i.props)
 	if err != nil {

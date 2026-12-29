@@ -2,7 +2,7 @@
 // locally.
 //
 //	skellig build   write dist/assets and dist/worker
-//	skellig dev     watch the islands and run the app with go run
+//	skellig dev     watch the islands and scripts and run the app with go run
 package main
 
 import (
@@ -22,7 +22,7 @@ const usage = `usage: skellig <command> [flags]
 
 commands:
   build   build dist/assets and dist/worker for wrangler
-  dev     watch islands/ and run the app on $PORT (8080)
+  dev     watch islands/ and scripts/ and run the app on $PORT (8080)
 `
 
 func main() {
@@ -64,14 +64,14 @@ func run(ctx context.Context, args []string) error {
 	}
 }
 
-// dev rebuilds the islands on change and runs the app natively. A change to
-// the Go code needs a restart.
+// dev rebuilds the islands and scripts on change and runs the app natively. A
+// change to the Go code needs a restart.
 func dev(parent context.Context, c build.Config) error {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	watchErr := make(chan error, 1)
 	go func() {
-		watchErr <- build.WatchAssets(ctx, c, func(err error) { slog.Error("skellig: build islands", "err", err) })
+		watchErr <- build.WatchAssets(ctx, c, func(err error) { slog.Error("skellig: build islands and scripts", "err", err) })
 	}()
 
 	cmd := exec.CommandContext(ctx, "go", "run", ".")
