@@ -22,7 +22,7 @@ const usage = `usage: skellig <command> [flags]
 
 commands:
   build   build dist/assets and dist/worker for wrangler
-  dev     watch islands/ and scripts/ and run the app on $PORT (8080)
+  dev     watch islands/ and _skellig/scripts/ and run the app on $PORT (8080)
 `
 
 func main() {

@@ -105,11 +105,12 @@ func TestAssetsWithoutIslands(t *testing.T) {
 func TestAssetsScripts(t *testing.T) {
 	app := t.TempDir()
 	writeFiles(t, app, map[string]string{
-		"scripts/menu.ts":     `const label: string = "menu-script"; document.title = label`,
-		"scripts/theme.js":    `document.title = "theme-script"`,
-		"scripts/types.d.ts":  `declare const x: number`,
-		"scripts/lib/util.ts": `export const u = 1`,
-		"scripts/README.md":   "not a script",
+		"_skellig/scripts/menu.ts":     `const label: string = "menu-script"; document.title = label`,
+		"_skellig/scripts/theme.js":    `document.title = "theme-script"`,
+		"_skellig/scripts/types.d.ts":  `declare const x: number`,
+		"_skellig/scripts/lib/util.ts": `export const u = 1`,
+		"_skellig/scripts/README.md":   "not a script",
+		"scripts/deploy.ts":            `import "node:fs"`, // the app's own tooling
 	})
 	c := build.Config{Dir: app, Out: "dist"}
 	if err := build.Assets(c); err != nil {
@@ -127,9 +128,9 @@ func TestAssetsScripts(t *testing.T) {
 func TestAssetsSharedBetweenIslandAndScript(t *testing.T) {
 	app := t.TempDir()
 	writeFiles(t, app, map[string]string{
-		"lib/store.ts":    `export const store = { value: "shared-state" }`,
-		"islands/menu.ts": `import { store } from "../lib/store"; export function mount(el: HTMLElement) { el.textContent = store.value }`,
-		"scripts/menu.ts": `import { store } from "../lib/store"; store.value = "from-script"`,
+		"lib/store.ts":             `export const store = { value: "shared-state" }`,
+		"islands/menu.ts":          `import { store } from "../lib/store"; export function mount(el: HTMLElement) { el.textContent = store.value }`,
+		"_skellig/scripts/menu.ts": `import { store } from "../../lib/store"; store.value = "from-script"`,
 	})
 	c := build.Config{Dir: app, Out: "dist"}
 	if err := build.Assets(c); err != nil {
@@ -158,7 +159,7 @@ func TestAssetsErrors(t *testing.T) {
 		want  string
 	}{
 		{"two files of one island", map[string]string{"islands/A.ts": "", "islands/A.tsx": ""}, "islands/A.ts and islands/A.tsx both build /_skellig/islands/A.js"},
-		{"two files of one script", map[string]string{"scripts/a.js": "", "scripts/a.ts": ""}, "scripts/a.js and scripts/a.ts both build /_skellig/scripts/a.js"},
+		{"two files of one script", map[string]string{"_skellig/scripts/a.js": "", "_skellig/scripts/a.ts": ""}, "_skellig/scripts/a.js and _skellig/scripts/a.ts both build /_skellig/scripts/a.js"},
 		{"syntax error", map[string]string{"islands/A.ts": "export function ("}, "A.ts"},
 		{"missing import", map[string]string{"islands/A.ts": `import "./nope"`}, "nope"},
 	} {
@@ -220,7 +221,7 @@ func TestWatchAssets(t *testing.T) {
 
 func TestWatchAssetsScript(t *testing.T) {
 	app := t.TempDir()
-	writeFiles(t, app, map[string]string{"scripts/a.ts": `document.title = "one"`})
+	writeFiles(t, app, map[string]string{"_skellig/scripts/a.ts": `document.title = "one"`})
 	c := build.Config{Dir: app, Out: "dist"}
 	out := filepath.Join(c.AssetsDir(), "_skellig", "scripts", "a.js")
 
@@ -242,7 +243,7 @@ func TestWatchAssetsScript(t *testing.T) {
 		}
 	}
 	waitFor("one")
-	writeFiles(t, app, map[string]string{"scripts/a.ts": `document.title = "two"`})
+	writeFiles(t, app, map[string]string{"_skellig/scripts/a.ts": `document.title = "two"`})
 	waitFor("two")
 
 	cancel()

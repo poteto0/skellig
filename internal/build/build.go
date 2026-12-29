@@ -152,19 +152,20 @@ func prepareAssets(c Config) (api.BuildOptions, error) {
 
 var entryDirs = []struct{ src, urlPrefix string }{
 	{"islands", skellig.IslandsPrefix},
-	{"scripts", skellig.ScriptsPrefix},
+	{"_skellig/scripts", skellig.ScriptsPrefix},
 }
 
 var sourceExts = map[string]bool{".ts": true, ".tsx": true, ".js": true, ".jsx": true}
 
-// entryPoints lists {islands,scripts}/<name>.{ts,tsx,js,jsx} of the app, each
-// written as {islands,scripts}/<name>.js. One build takes them all, so they
-// share modules and their state.
+// entryPoints lists islands/<name>.{ts,tsx,js,jsx} and
+// _skellig/scripts/<name>.{ts,tsx,js,jsx} of the app, each written as
+// {islands,scripts}/<name>.js. One build takes them all, so they share modules
+// and their state.
 func entryPoints(app string) ([]api.EntryPoint, error) {
 	var entries []api.EntryPoint
 	seen := map[string]string{}
 	for _, d := range entryDirs {
-		files, err := os.ReadDir(filepath.Join(app, d.src))
+		files, err := os.ReadDir(filepath.Join(app, filepath.FromSlash(d.src)))
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
@@ -182,7 +183,7 @@ func entryPoints(app string) ([]api.EntryPoint, error) {
 				return nil, fmt.Errorf("%s and %s both build %s%s.js", prev, src, skellig.AssetsPrefix, out)
 			}
 			seen[out] = src
-			entries = append(entries, api.EntryPoint{InputPath: filepath.Join(app, d.src, f.Name()), OutputPath: out})
+			entries = append(entries, api.EntryPoint{InputPath: filepath.Join(app, filepath.FromSlash(src)), OutputPath: out})
 		}
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].OutputPath < entries[j].OutputPath })

@@ -18,7 +18,8 @@ myapp/
   main.go          routes on http.ServeMux, then skellig.Run(mux)
   pages/*.go       pages as Go functions that return h.Node
   islands/*.ts     islands; each exports mount(el, props)
-  scripts/*.ts     site-wide browser scripts
+  _skellig/
+    scripts/*.ts   site-wide browser scripts
   public/          static files
   wrangler.jsonc   main: dist/worker/worker.mjs, assets: dist/assets
 
@@ -80,11 +81,11 @@ calls `mount(el, props)` when the hydrate strategy fires.
 ## Scripts
 
 Some code belongs to the whole site and not to an island, such as a menu
-toggle. Write it in a TypeScript file in `scripts/`. Then put `skellig.Script`
-in the `Head`:
+toggle. Write it in a TypeScript file in `_skellig/scripts/`. Then put
+`skellig.Script` in the `Head`:
 
 ```go
-Head(skellig.Script("menu")) // scripts/menu.ts
+Head(skellig.Script("menu")) // _skellig/scripts/menu.ts
 ```
 
 ```html
@@ -99,10 +100,9 @@ they share its state.
 Some code must run before the first paint, such as a theme switch. Put that
 code inline in the page or in `public/`.
 
-> [!WARNING]
-> Every top-level `.ts`, `.tsx`, `.js` and `.jsx` file in `scripts/` is bundled
-> for the browser and served publicly. Keep build and deploy tooling in another
-> directory.
+Every top-level `.ts`, `.tsx`, `.js` and `.jsx` file in `_skellig/scripts/` is
+bundled for the browser and served publicly. A `scripts/` directory at the root
+of the app is not touched, so it can hold build and deploy tooling.
 
 ## Styles
 

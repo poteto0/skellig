@@ -10,7 +10,7 @@ import (
 // ScriptsPrefix is the URL path the script modules are served under.
 const ScriptsPrefix = AssetsPrefix + "scripts/"
 
-// ScriptPath is the URL of the module built from scripts/<name>.{ts,tsx,js,jsx}.
+// ScriptPath is the URL of the module built from _skellig/scripts/<name>.{ts,tsx,js,jsx}.
 func ScriptPath(name string) string { return ScriptsPrefix + name + ".js" }
 
 type script struct {
@@ -18,7 +18,7 @@ type script struct {
 	attrs []h.Node
 }
 
-// Script is the <script> of the module built from scripts/<name>.*, with
+// Script is the <script> of the module built from _skellig/scripts/<name>.*, with
 // attrs added to it. A module script runs after the document is parsed, like
 // defer. The output may import shared chunks, so it must be loaded as a module.
 func Script(name string, attrs ...h.Node) h.Node {
