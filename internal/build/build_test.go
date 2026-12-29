@@ -160,6 +160,7 @@ func TestAssetsErrors(t *testing.T) {
 	}{
 		{"two files of one island", map[string]string{"islands/A.ts": "", "islands/A.tsx": ""}, "islands/A.ts and islands/A.tsx both build /_skellig/islands/A.js"},
 		{"two files of one script", map[string]string{"_skellig/scripts/a.js": "", "_skellig/scripts/a.ts": ""}, "_skellig/scripts/a.js and _skellig/scripts/a.ts both build /_skellig/scripts/a.js"},
+		{"scripts is a file", map[string]string{"_skellig/scripts": ""}, "not a directory"},
 		{"syntax error", map[string]string{"islands/A.ts": "export function ("}, "A.ts"},
 		{"missing import", map[string]string{"islands/A.ts": `import "./nope"`}, "nope"},
 	} {
