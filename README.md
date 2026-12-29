@@ -75,6 +75,58 @@ export function mount(el: HTMLElement, props: { start: number }) {
 with its children inside. In the browser the loader imports the module and
 calls `mount(el, props)` when the hydrate strategy fires.
 
+## Styles
+
+skellig does not scope CSS. Files in `public/` are served as they are, and a
+selector in them applies to every element it matches, on every page that links
+the file. This differs from Astro, where a `<style>` block applies only to its
+own component. If you port a layout's `<style>` that styles `nav` and `ul`, it
+restyles every `nav` and `ul` on the site.
+
+Give each component a class on its root element, and nest the component's rules
+under that class. Browsers support
+[CSS nesting](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_nesting), so
+this needs no build step.
+
+```go
+func SiteHeader() Node {
+	return Header(Class("site-header"),
+		Nav(Ul(Li(A(Href("/"), Text("Home"))))),
+	)
+}
+```
+
+```css
+/* public/style.css */
+.site-header {
+  nav { display: flex; }
+  ul { list-style: none; }
+}
+```
+
+Nested rules also match the children a component is given. To leave those out,
+give their container a class and end the scope there with
+[`@scope`](https://developer.mozilla.org/en-US/docs/Web/CSS/@scope):
+
+```go
+func Card(title string, body ...Node) Node {
+	return Section(Class("card"),
+		P(Text(title)),
+		Div(Class("card-body"), Group(body)),
+	)
+}
+```
+
+```css
+@scope (.card) to (.card-body) {
+  p { font-weight: bold; } /* the title, not a <p> in body */
+}
+```
+
+Nesting needs Chrome 120, Safari 17.2, or Firefox 117. `@scope` needs Chrome
+118, Safari 17.4, or Firefox 146. Safari 26.0 to 26.3 does not apply `@scope`
+rules to `<input>` and `<textarea>`.
+
 ## Markdown
 
 Package `md` turns Markdown files into pages. The YAML front matter decodes
